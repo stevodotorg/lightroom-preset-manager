@@ -90,6 +90,7 @@ MENU
 4. Restore a previous backup
 5. Refresh inventory
 6. Change sort order (Current: Date Added (Newest First))
+7. Delete items added in the last X hours
 Q. Quit
 ----------------------------------------------
 Choice: 
@@ -100,6 +101,7 @@ Choice:
 * **Deletion**: Type `DELETE` to confirm. Physical files are backed up, and the database catalog records are updated.
 * **Restoration (4)**: Choose a timestamped backup folder to restore both the filesystem files and database catalog records to their original states.
 * **Dynamic Sorting (6)**: Cycles sorting between **Alphabetical**, **Date Added (Newest First)**, and **Date Added (Oldest First)**.
+* **Bulk Delete by Time (7)**: Scan and query the catalog for all presets/profiles added within the last X hours (e.g. 12 or 24) and review them before bulk-deleting.
 
 ---
 

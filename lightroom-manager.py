@@ -18,7 +18,7 @@ import sqlite3
 import struct
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 # ------------------------------------------------------------
@@ -246,6 +246,33 @@ def unpack_msgpack(data, offset=0):
         return b - 256, offset
         
     raise ValueError(f"Unknown msgpack type: {hex(b)}")
+
+
+# ------------------------------------------------------------
+# ISO Timestamp parsing
+# ------------------------------------------------------------
+
+def parse_iso_datetime(s):
+    if not s:
+        return None
+    # Standard UTC ISO format: '2026-08-15T13:08:11.123Z' or '2026-08-15T13:08:11Z'
+    clean_s = s.replace('Z', '')
+    if '+' in clean_s:
+        clean_s = clean_s.split('+')[0]
+    elif '-' in clean_s and len(clean_s) > 10:
+        idx = clean_s.rfind('-')
+        if idx > 10:
+            clean_s = clean_s[:idx]
+            
+    try:
+        if '.' in clean_s:
+            clean_s = clean_s.split('.')[0]
+        return datetime.strptime(clean_s, "%Y-%m-%dT%H:%M:%S")
+    except Exception:
+        try:
+            return datetime.strptime(clean_s, "%Y-%m-%d")
+        except Exception:
+            return None
 
 
 # ------------------------------------------------------------
@@ -788,6 +815,7 @@ def main():
         print("4. Restore a previous backup")
         print("5. Refresh inventory")
         print(f"6. Change sort order (Current: {sort_label})")
+        print("7. Delete items added in the last X hours")
         print("Q. Quit")
         print("----------------------------------------------")
 
@@ -850,6 +878,45 @@ def main():
                 sort_order = 'date_asc'
             else:
                 sort_order = 'alphabetical'
+            sorted_items = sort_items(items, sort_order)
+            presets, profiles = show_inventory(sorted_items)
+            show_preview(sorted_items)
+
+        elif choice == "7":
+            hours_str = input("\nEnter hours limit (e.g. 12, 24, blank = cancel): ").strip()
+            if not hours_str:
+                continue
+            try:
+                hours = float(hours_str)
+                if hours <= 0:
+                    print("Please enter a positive number of hours.")
+                    continue
+            except ValueError:
+                print("Invalid number of hours.")
+                continue
+
+            current_utc = datetime.utcnow()
+            limit_time = current_utc - timedelta(hours=hours)
+
+            recent_items = []
+            for item in sorted_items:
+                created_str = item.get("created", "")
+                if created_str:
+                    dt = parse_iso_datetime(created_str)
+                    if dt and dt > limit_time:
+                        recent_items.append(item)
+
+            if not recent_items:
+                print(f"\nNo items found added in the last {hours} hour(s).")
+                continue
+
+            print(f"\nFound {len(recent_items)} item(s) added in the last {hours} hour(s):\n")
+            for i, item in enumerate(recent_items, 1):
+                print_item(item, i)
+
+            remove_items(recent_items, db_path)
+            # Refresh inventory after removing
+            items = inventory(db_path)
             sorted_items = sort_items(items, sort_order)
             presets, profiles = show_inventory(sorted_items)
             show_preview(sorted_items)
